@@ -1,0 +1,20 @@
+# Docker Compose overlay to enable Plane Pro extensions without editing docker-compose.yml.
+# Usage:
+#   docker compose -f docker-compose.yml -f docker-compose.pro.yml up -d --build
+
+services:
+  api:
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-plane_pro.settings.production}
+
+  worker:
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-plane_pro.settings.production}
+
+  beat-worker:
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-plane_pro.settings.production}
+
+  migrator:
+    environment:
+      DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-plane_pro.settings.production}

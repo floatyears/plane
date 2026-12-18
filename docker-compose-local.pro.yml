@@ -1,0 +1,29 @@
+# Local development Docker Compose overlay for Plane Pro extensions.
+# Usage:
+#   docker compose -f docker-compose-local.yml -f docker-compose-local.pro.yml up --build
+
+services:
+  api:
+    environment:
+      DJANGO_SETTINGS_MODULE: plane_pro.settings.local
+    command: >
+      /bin/bash -c "
+      python manage.py wait_for_db &&
+      python manage.py wait_for_migrations &&
+      python manage.py create_bucket &&
+      python manage.py clear_cache &&
+      python manage.py runserver 0.0.0.0:8000 --settings=plane_pro.settings.local
+      "
+
+  worker:
+    environment:
+      DJANGO_SETTINGS_MODULE: plane_pro.settings.local
+
+  beat-worker:
+    environment:
+      DJANGO_SETTINGS_MODULE: plane_pro.settings.local
+
+  migrator:
+    environment:
+      DJANGO_SETTINGS_MODULE: plane_pro.settings.local
+    command: ./bin/docker-entrypoint-migrator.sh --settings=plane_pro.settings.local
