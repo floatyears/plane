@@ -22,6 +22,7 @@ import { SettingsSidebarSectionHeading } from "@/components/settings/sidebar/sec
 // hooks
 import { useUserPermissions } from "@/hooks/store/user";
 // local imports
+import { ProSlot } from "@/pro/slots";
 import { PROJECT_SETTINGS_ICONS } from "./item-icon";
 
 type Props = {
@@ -73,6 +74,13 @@ export const ProjectSettingsSidebarItemCategories = observer(function ProjectSet
                   />
                 );
               })}
+              <ProSlot
+                name="project.settings.sidebar.category"
+                category={category}
+                workspaceSlug={workspaceSlug}
+                projectId={projectId}
+                pathname={pathname}
+              />
             </List>
           </div>
         );

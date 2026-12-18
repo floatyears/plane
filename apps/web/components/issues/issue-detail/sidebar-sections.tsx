@@ -29,6 +29,7 @@ import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { useProject } from "@/hooks/store/use-project";
 // local imports
+import { ProSlot } from "@/pro/slots";
 import { IssueCycleSelect } from "./cycle-select";
 import { IssueLabel } from "./label";
 import { IssueModuleSelect } from "./module-select";
@@ -177,6 +178,14 @@ export const IssueDetailSidebarSections = observer(function IssueDetailSidebarSe
             </IssueDetailSidebarGroup>
           </>
         )}
+
+        <ProSlot
+          name="issue.detail.sidebar"
+          workspaceSlug={workspaceSlug}
+          projectId={projectId}
+          issueId={issueId}
+          disabled={disabled}
+        />
       </div>
 
       {auditRows.length > 0 && (

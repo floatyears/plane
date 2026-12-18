@@ -5,5 +5,6 @@
  */
 
 import type { RouteConfigEntry } from "@react-router/dev/routes";
+import { proRoutes } from "../../pro/routes";
 
-export const extendedRoutes: RouteConfigEntry[] = [];
+export const extendedRoutes: RouteConfigEntry[] = [...proRoutes];

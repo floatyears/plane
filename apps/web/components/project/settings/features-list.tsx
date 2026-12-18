@@ -19,6 +19,7 @@ import { useProject } from "@/hooks/store/use-project";
 // plane web imports
 import { UpgradeBadge } from "@/components/workspace/upgrade-badge";
 // local imports
+import { ProSlot } from "@/pro/slots";
 import { ProjectFeatureToggle } from "./helper";
 
 type Props = {
@@ -140,6 +141,7 @@ export const ProjectFeaturesList = observer(function ProjectFeaturesList(props: 
           }
         />
       ))}
+      <ProSlot name="project.settings.features.list" workspaceSlug={workspaceSlug} projectId={projectId} isAdmin={isAdmin} />
     </section>
   );
 });

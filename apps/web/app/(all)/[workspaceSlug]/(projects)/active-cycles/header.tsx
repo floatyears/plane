@@ -13,7 +13,7 @@ import { Header } from "@plane/blocks/layout";
 // components
 import { BreadcrumbLink } from "@/components/common/breadcrumb-link";
 // plane web components
-import { UpgradeBadge } from "@/components/workspace/upgrade-badge";
+import { ProSlot } from "@/pro/slots";
 
 export const WorkspaceActiveCycleHeader = observer(function WorkspaceActiveCycleHeader() {
   const { t } = useTranslation();
@@ -30,7 +30,7 @@ export const WorkspaceActiveCycleHeader = observer(function WorkspaceActiveCycle
             }
           />
         </Breadcrumbs>
-        <UpgradeBadge size="md" />
+        <ProSlot name="workspace.active_cycles.header_badge" />
       </Header.LeftItem>
     </Header>
   );
