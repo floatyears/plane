@@ -4,13 +4,15 @@
 
 """Shared settings overlay for Plane Pro.
 
-Each environment module (``local``, ``production``, ``test``) imports the
-corresponding upstream ``plane.settings.*`` module and then calls
-``apply_pro_settings(globals())`` so upstream settings stay completely intact.
+Each environment module (``local``, ``production``, ``test``) delegates to
+``load_upstream_settings("plane.settings.<env>", globals())`` so upstream
+settings remain untouched while avoiding the circular import triggered by
+``plane/__init__.py`` eagerly importing ``plane.celery`` -> ``redis_instance()``.
 """
 
 from __future__ import annotations
 
+import importlib
 import os
 from typing import Any
 
@@ -46,3 +48,36 @@ def apply_pro_settings(namespace: dict[str, Any]) -> None:
         "initiatives": _env_flag("PLANE_PRO_INITIATIVES", True),
         "teamspaces": _env_flag("PLANE_PRO_TEAMSPACES", True),
     }
+
+
+def load_upstream_settings(module_name: str, target_globals: dict[str, Any]) -> None:
+    """Safely load an upstream ``plane.settings.*`` module and apply Pro overrides.
+
+    ``plane/__init__.py`` imports ``plane.celery`` which immediately calls
+    ``redis_instance()`` and accesses ``django.conf.settings.REDIS_SSL``. When
+    ``DJANGO_SETTINGS_MODULE`` points to ``plane_pro.settings.*``, Django is
+    mid-import of the ``plane_pro`` module when ``plane/__init__.py`` executes,
+    causing a re-entrant ``settings._setup()`` to wrap the still-empty module.
+
+    Temporarily pointing ``DJANGO_SETTINGS_MODULE`` to the upstream module while
+    importing it breaks that cycle cleanly without editing any upstream file.
+    """
+    from django.conf import settings as django_settings
+    from django.utils.functional import empty
+
+    original_module = os.environ.get("DJANGO_SETTINGS_MODULE")
+    was_unconfigured = django_settings._wrapped is empty
+    os.environ["DJANGO_SETTINGS_MODULE"] = module_name
+    try:
+        upstream_mod = importlib.import_module(module_name)
+    finally:
+        if original_module is not None:
+            os.environ["DJANGO_SETTINGS_MODULE"] = original_module
+        if was_unconfigured:
+            django_settings._wrapped = empty
+
+    for attr in dir(upstream_mod):
+        if attr.isupper():
+            target_globals[attr] = getattr(upstream_mod, attr)
+
+    apply_pro_settings(target_globals)

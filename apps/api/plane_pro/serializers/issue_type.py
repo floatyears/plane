@@ -5,7 +5,8 @@
 from rest_framework import serializers
 
 from plane.app.serializers.base import BaseSerializer
-from plane.db.models import Issue, IssueType, ProjectIssueType
+from plane.db.models import Issue
+from plane.db.models.issue_type import IssueType, ProjectIssueType
 
 
 class IssueTypeSerializer(BaseSerializer):

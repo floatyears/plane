@@ -4,8 +4,6 @@
 
 """Local development settings with Plane Pro extensions enabled."""
 
-from plane.settings.local import *  # noqa: F401, F403
+from .mixin import load_upstream_settings
 
-from .mixin import apply_pro_settings
-
-apply_pro_settings(globals())
+load_upstream_settings("plane.settings.local", globals())

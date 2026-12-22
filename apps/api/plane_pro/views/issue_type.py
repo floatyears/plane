@@ -14,7 +14,8 @@ from rest_framework.response import Response
 
 from plane.app.permissions import ROLE, allow_permission, visible_issue_q
 from plane.app.views.base import BaseAPIView
-from plane.db.models import Issue, IssueType, Project, ProjectIssueType, State
+from plane.db.models import Issue, Project, State
+from plane.db.models.issue_type import IssueType, ProjectIssueType
 from plane.utils.content_validator import validate_html_content
 
 from plane_pro.serializers.issue_type import (

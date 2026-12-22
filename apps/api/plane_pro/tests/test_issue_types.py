@@ -4,7 +4,7 @@
 
 import pytest
 
-from plane.db.models import IssueType, ProjectIssueType
+from plane.db.models.issue_type import IssueType, ProjectIssueType
 
 
 @pytest.mark.contract
