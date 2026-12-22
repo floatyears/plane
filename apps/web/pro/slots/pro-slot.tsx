@@ -4,10 +4,12 @@
  * See the LICENSE file for details.
  */
 
+import type { TIssueServiceType } from "@plane/types";
 import {
   WorkspaceActiveCyclesProBadge,
   WorkspaceActiveCyclesProView,
 } from "../features/active-cycles";
+import { ProIssueAttachmentImageItem } from "../features/attachment-preview";
 import {
   IssueCustomPropertiesSection,
   ProjectSettingsCustomPropertiesSidebarItem,
@@ -20,12 +22,20 @@ import {
 } from "../features/time-tracking";
 import {
   ProIssueTypeSwitcher,
+  ProWorkItemTypeBadge,
+  ProWorkItemTypeSelect,
   ProjectSettingsWorkItemTypesSidebarItem,
   ProjectSidebarEpicsItem,
   ProjectWorkItemTypesFeatureRow,
 } from "../features/work-item-types";
 
 export type TProSlotProps =
+  | {
+      name: "issue.attachment.image_item";
+      attachmentId: string;
+      disabled?: boolean;
+      issueServiceType?: TIssueServiceType;
+    }
   | {
       name: "issue.detail.sidebar";
       workspaceSlug: string;
@@ -37,6 +47,21 @@ export type TProSlotProps =
       name: "issue.type.switcher";
       issueId: string;
       disabled: boolean;
+    }
+  | {
+      name: "issue.type.badge";
+      projectId: string;
+      typeId?: string | null;
+      size?: "xs" | "sm";
+    }
+  | {
+      name: "issue.modal.type_select";
+      workspaceSlug: string | undefined;
+      projectId: string | null | undefined;
+      value: string | null | undefined;
+      onChange: (typeId: string | null) => void;
+      autoSelectDefault?: boolean;
+      disabled?: boolean;
     }
   | {
       name: "project.settings.features.list";
@@ -75,6 +100,14 @@ export type TProSlotProps =
  */
 export function ProSlot(props: TProSlotProps) {
   switch (props.name) {
+    case "issue.attachment.image_item":
+      return (
+        <ProIssueAttachmentImageItem
+          attachmentId={props.attachmentId}
+          disabled={props.disabled}
+          issueServiceType={props.issueServiceType}
+        />
+      );
     case "issue.detail.sidebar":
       return (
         <>
@@ -94,6 +127,19 @@ export function ProSlot(props: TProSlotProps) {
       );
     case "issue.type.switcher":
       return <ProIssueTypeSwitcher issueId={props.issueId} disabled={props.disabled} />;
+    case "issue.type.badge":
+      return <ProWorkItemTypeBadge projectId={props.projectId} typeId={props.typeId} size={props.size} />;
+    case "issue.modal.type_select":
+      return (
+        <ProWorkItemTypeSelect
+          workspaceSlug={props.workspaceSlug}
+          projectId={props.projectId}
+          value={props.value}
+          onChange={props.onChange}
+          autoSelectDefault={props.autoSelectDefault}
+          disabled={props.disabled}
+        />
+      );
     case "project.settings.features.list":
       return (
         <>

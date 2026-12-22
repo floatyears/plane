@@ -30,6 +30,7 @@ import { PrioritySelect } from "@/components/dropdowns/priority/priority-select"
 import { StateSelect } from "@/components/dropdowns/state/state-select";
 import { ParentIssuesListModal } from "@/components/issues/parent-issues-list-modal";
 import { IssueIdentifier } from "@/components/issues/issue-detail/issue-identifier";
+import { ProSlot } from "@/pro/slots";
 // hooks
 import { useProjectEstimates } from "@/hooks/store/estimates";
 import { useProject } from "@/hooks/store/use-project";
@@ -87,6 +88,23 @@ export const IssueDefaultProperties = observer(function IssueDefaultProperties(p
 
   return (
     <div className="flex flex-wrap items-center gap-2">
+      <Controller
+        control={control}
+        name="type_id"
+        render={({ field: { value, onChange } }) => (
+          <ProSlot
+            name="issue.modal.type_select"
+            workspaceSlug={workspaceSlug}
+            projectId={projectId}
+            value={value}
+            autoSelectDefault={!id}
+            onChange={(typeId) => {
+              onChange(typeId);
+              handleFormChange();
+            }}
+          />
+        )}
+      />
       <Controller
         control={control}
         name="state_id"

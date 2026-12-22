@@ -1,0 +1,14 @@
+{
+  "name": "plane-smartsheet-sync",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Bidirectional sync bridge between Tencent/WeCom SmartSheet and Plane",
+  "scripts": {
+    "start": "node src/server.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=22.0.0"
+  }
+}

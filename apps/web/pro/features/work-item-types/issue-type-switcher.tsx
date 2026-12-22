@@ -31,7 +31,7 @@ export const ProIssueTypeSwitcher = observer(function ProIssueTypeSwitcher(props
   const {
     issue: { getIssueById, addIssueToStore },
   } = useIssueDetail();
-  const { getProjectWorkItemTypes, getWorkItemTypeById, fetchProjectWorkItemTypes, assignIssueWorkItemType } =
+  const { getProjectWorkItemTypes, getWorkItemTypeById, ensureProjectWorkItemTypes, assignIssueWorkItemType } =
     useIssueType();
   const [isUpdating, setIsUpdating] = useState(false);
 
@@ -43,9 +43,9 @@ export const ProIssueTypeSwitcher = observer(function ProIssueTypeSwitcher(props
   const types = projectId ? getProjectWorkItemTypes(projectId).filter((item) => item.is_active) : [];
 
   useEffect(() => {
-    if (!isEnabled || !slug || !projectId || types.length > 0) return;
-    void fetchProjectWorkItemTypes(slug, projectId).catch(() => undefined);
-  }, [isEnabled, slug, projectId, types.length, fetchProjectWorkItemTypes]);
+    if (!isEnabled || !slug || !projectId) return;
+    void ensureProjectWorkItemTypes(slug, projectId).catch(() => undefined);
+  }, [isEnabled, slug, projectId, ensureProjectWorkItemTypes]);
 
   if (!issue || !projectId) return null;
 
@@ -86,10 +86,19 @@ export const ProIssueTypeSwitcher = observer(function ProIssueTypeSwitcher(props
               disabled={disabled || isUpdating}
               aria-label={pt("work_item_types.switcher_label")}
               className="flex items-center gap-1.5 rounded-md border border-subtle bg-layer-1 px-2 py-1 text-caption-md-medium text-secondary transition-colors hover:border-strong hover:text-primary disabled:cursor-not-allowed disabled:opacity-60"
+              style={
+                currentType
+                  ? {
+                      color: badgeColor,
+                      backgroundColor: `${badgeColor}14`,
+                      borderColor: `${badgeColor}45`,
+                    }
+                  : undefined
+              }
             >
               <span className="size-2 shrink-0 rounded-full" style={{ backgroundColor: badgeColor }} />
               <span className="max-w-28 truncate">{currentType?.name ?? pt("work_item_types.switcher_none")}</span>
-              {!disabled && <ChevronDownOutline className="size-3 shrink-0 text-tertiary" />}
+              {!disabled && <ChevronDownOutline className="size-3 shrink-0 opacity-70" />}
             </button>
           }
         />

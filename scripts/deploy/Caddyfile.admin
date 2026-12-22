@@ -1,0 +1,26 @@
+{
+	servers {
+		trusted_proxies static private_ranges
+	}
+}
+
+:3000 {
+	root * /usr/share/caddy/html
+
+	# Security headers (HSTS is set at the TLS terminator)
+	header {
+		X-Frame-Options "DENY"
+		X-Content-Type-Options "nosniff"
+		X-XSS-Protection "1; mode=block"
+	}
+
+	# SPA fallback: the admin build is served from /god-mode
+	try_files {path} /god-mode/index.html
+	file_server
+
+	# Access logs to stdout
+	log {
+		output stdout
+		format console
+	}
+}

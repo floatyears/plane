@@ -9,4 +9,7 @@ export * from "./issue-type-switcher";
 export * from "./project-feature-row";
 export * from "./project-settings-sidebar-item";
 export * from "./project-sidebar-epics-item";
+export * from "./use-work-item-type-filter-config";
+export * from "./work-item-type-badge";
 export * from "./work-item-type-modal";
+export * from "./work-item-type-select";

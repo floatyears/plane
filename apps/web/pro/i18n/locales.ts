@@ -196,6 +196,13 @@ export const PRO_LOCALES = {
     "teamspaces.updated_success": "Teamspace updated.",
     "teamspaces.deleted_success": "Teamspace deleted.",
     "teamspaces.action_error": "Unable to complete teamspace action.",
+    // Attachment image preview
+    "attachment_preview.preview": "Preview",
+    "attachment_preview.download": "Download",
+    "attachment_preview.close": "Close",
+    "attachment_preview.zoom_in": "Zoom in",
+    "attachment_preview.zoom_out": "Zoom out",
+    "attachment_preview.reset_zoom": "Reset zoom",
   },
   "zh-CN": {
     "pro.badge": "Pro",
@@ -381,6 +388,13 @@ export const PRO_LOCALES = {
     "teamspaces.updated_success": "团队空间已更新。",
     "teamspaces.deleted_success": "团队空间已删除。",
     "teamspaces.action_error": "团队空间操作失败，请重试。",
+    // Attachment image preview
+    "attachment_preview.preview": "预览图片",
+    "attachment_preview.download": "下载",
+    "attachment_preview.close": "关闭",
+    "attachment_preview.zoom_in": "放大",
+    "attachment_preview.zoom_out": "缩小",
+    "attachment_preview.reset_zoom": "重置缩放",
   },
   "zh-TW": {
     "pro.badge": "Pro",
@@ -566,6 +580,13 @@ export const PRO_LOCALES = {
     "teamspaces.updated_success": "團隊空間已更新。",
     "teamspaces.deleted_success": "團隊空間已刪除。",
     "teamspaces.action_error": "團隊空間操作失敗，請重試。",
+    // Attachment image preview
+    "attachment_preview.preview": "預覽圖片",
+    "attachment_preview.download": "下載",
+    "attachment_preview.close": "關閉",
+    "attachment_preview.zoom_in": "放大",
+    "attachment_preview.zoom_out": "縮小",
+    "attachment_preview.reset_zoom": "重設縮放",
   },
 } as const;
 

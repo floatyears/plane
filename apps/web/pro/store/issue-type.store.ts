@@ -17,13 +17,16 @@ export interface IIssueTypeStore {
   typesByProjectId: Record<string, TProjectWorkItemType[]>;
   epicsByProjectId: Record<string, TProjectEpicItem[]>;
   loadingTypesByProjectId: Record<string, boolean>;
+  loadedTypesByProjectId: Record<string, boolean>;
   loadingEpicsByProjectId: Record<string, boolean>;
   getProjectWorkItemTypes: (projectId: string) => TProjectWorkItemType[];
   getWorkItemTypeById: (projectId: string, typeId: string | null | undefined) => TProjectWorkItemType | undefined;
+  getDefaultWorkItemTypeId: (projectId: string) => string | null;
   getProjectEpics: (projectId: string) => TProjectEpicItem[];
   isLoadingTypes: (projectId: string) => boolean;
   isLoadingEpics: (projectId: string) => boolean;
   fetchProjectWorkItemTypes: (workspaceSlug: string, projectId: string) => Promise<TProjectWorkItemType[]>;
+  ensureProjectWorkItemTypes: (workspaceSlug: string, projectId: string) => Promise<TProjectWorkItemType[]>;
   createProjectWorkItemType: (
     workspaceSlug: string,
     projectId: string,
@@ -59,9 +62,11 @@ export class IssueTypeStore implements IIssueTypeStore {
   typesByProjectId: Record<string, TProjectWorkItemType[]> = {};
   epicsByProjectId: Record<string, TProjectEpicItem[]> = {};
   loadingTypesByProjectId: Record<string, boolean> = {};
+  loadedTypesByProjectId: Record<string, boolean> = {};
   loadingEpicsByProjectId: Record<string, boolean> = {};
 
   private issueTypeService: IssueTypeService;
+  private inFlightTypeFetches = new Map<string, Promise<TProjectWorkItemType[]>>();
 
   constructor() {
     this.issueTypeService = new IssueTypeService();
@@ -70,6 +75,7 @@ export class IssueTypeStore implements IIssueTypeStore {
       typesByProjectId: observable,
       epicsByProjectId: observable,
       loadingTypesByProjectId: observable,
+      loadedTypesByProjectId: observable,
       loadingEpicsByProjectId: observable,
       fetchProjectWorkItemTypes: action,
       createProjectWorkItemType: action,
@@ -89,6 +95,12 @@ export class IssueTypeStore implements IIssueTypeStore {
     return (this.typesByProjectId[projectId] ?? []).find((item) => item.id === typeId);
   };
 
+  getDefaultWorkItemTypeId = (projectId: string): string | null => {
+    const activeTypes = (this.typesByProjectId[projectId] ?? []).filter((item) => item.is_active && !item.is_epic);
+    const defaultType = activeTypes.find((item) => item.is_default) ?? activeTypes[0];
+    return defaultType?.id ?? null;
+  };
+
   getProjectEpics = (projectId: string): TProjectEpicItem[] => this.epicsByProjectId[projectId] ?? [];
 
   isLoadingTypes = (projectId: string): boolean => Boolean(this.loadingTypesByProjectId[projectId]);
@@ -96,20 +108,38 @@ export class IssueTypeStore implements IIssueTypeStore {
   isLoadingEpics = (projectId: string): boolean => Boolean(this.loadingEpicsByProjectId[projectId]);
 
   fetchProjectWorkItemTypes = async (workspaceSlug: string, projectId: string): Promise<TProjectWorkItemType[]> => {
-    runInAction(() => {
-      this.loadingTypesByProjectId[projectId] = true;
-    });
-    try {
-      const response = await this.issueTypeService.listProjectWorkItemTypes(workspaceSlug, projectId);
+    const existingFetch = this.inFlightTypeFetches.get(projectId);
+    if (existingFetch) return existingFetch;
+
+    const requestPromise = (async () => {
       runInAction(() => {
-        this.typesByProjectId[projectId] = response.results ?? [];
+        this.loadingTypesByProjectId[projectId] = true;
       });
-      return response.results ?? [];
-    } finally {
-      runInAction(() => {
-        this.loadingTypesByProjectId[projectId] = false;
-      });
+      try {
+        const response = await this.issueTypeService.listProjectWorkItemTypes(workspaceSlug, projectId);
+        runInAction(() => {
+          this.typesByProjectId[projectId] = response.results ?? [];
+          this.loadedTypesByProjectId[projectId] = true;
+        });
+        return response.results ?? [];
+      } finally {
+        this.inFlightTypeFetches.delete(projectId);
+        runInAction(() => {
+          this.loadingTypesByProjectId[projectId] = false;
+        });
+      }
+    })();
+
+    this.inFlightTypeFetches.set(projectId, requestPromise);
+    return requestPromise;
+  };
+
+  ensureProjectWorkItemTypes = async (workspaceSlug: string, projectId: string): Promise<TProjectWorkItemType[]> => {
+    if (!workspaceSlug || !projectId) return [];
+    if (this.loadedTypesByProjectId[projectId] && (this.typesByProjectId[projectId]?.length ?? 0) > 0) {
+      return this.typesByProjectId[projectId] ?? [];
     }
+    return this.fetchProjectWorkItemTypes(workspaceSlug, projectId);
   };
 
   createProjectWorkItemType = async (
@@ -198,6 +228,8 @@ export class IssueTypeStore implements IIssueTypeStore {
     this.typesByProjectId = {};
     this.epicsByProjectId = {};
     this.loadingTypesByProjectId = {};
+    this.loadedTypesByProjectId = {};
     this.loadingEpicsByProjectId = {};
+    this.inFlightTypeFetches.clear();
   };
 }

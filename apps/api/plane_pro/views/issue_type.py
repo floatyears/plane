@@ -12,7 +12,8 @@ from django.utils import timezone
 from rest_framework import status
 from rest_framework.response import Response
 
-from plane.app.permissions import ROLE, allow_permission, visible_issue_q
+from plane.api.views.base import BaseAPIView as PublicBaseAPIView
+from plane.app.permissions import ROLE, ProjectEntityPermission, allow_permission, visible_issue_q
 from plane.app.views.base import BaseAPIView
 from plane.db.models import Issue, Project, State
 from plane.db.models.issue_type import IssueType, ProjectIssueType
@@ -27,24 +28,32 @@ from plane_pro.views.active_cycles import compute_completion_percentage
 
 DEFAULT_PROJECT_ISSUE_TYPES: tuple[dict[str, Any], ...] = (
     {
-        "name": "Work Item",
-        "description": "Default work item type for day-to-day tasks.",
-        "logo_props": {"color": "#3b82f6", "icon": "work-item"},
+        "name": "需求",
+        "description": "功能需求、产品优化与日常迭代任务。",
+        "logo_props": {"color": "#3b82f6", "icon": "feature"},
         "is_epic": False,
         "is_default": True,
         "level": 0,
     },
     {
         "name": "Bug",
-        "description": "Defects, regressions, or unexpected behavior.",
+        "description": "缺陷、异常与线上问题修复。",
         "logo_props": {"color": "#ef4444", "icon": "bug"},
         "is_epic": False,
         "is_default": False,
         "level": 0,
     },
     {
-        "name": "Epic",
-        "description": "Large bodies of work broken down into child work items.",
+        "name": "任务",
+        "description": "技术债务、运维与通用执行任务。",
+        "logo_props": {"color": "#10b981", "icon": "task"},
+        "is_epic": False,
+        "is_default": False,
+        "level": 0,
+    },
+    {
+        "name": "史诗",
+        "description": "跨周期的大型需求或阶段性目标。",
         "logo_props": {"color": "#8b5cf6", "icon": "epic"},
         "is_epic": True,
         "is_default": False,
@@ -143,47 +152,60 @@ def _serialize_epic_item(issue: Issue, project: Project, sub_total: int, sub_com
     }
 
 
+def _build_project_issue_types_response(slug: str, project_id) -> Response:
+    project = Project.objects.filter(pk=project_id, workspace__slug=slug).select_related("workspace").first()
+    if project is None:
+        return Response({"error": "Project not found."}, status=status.HTTP_404_NOT_FOUND)
+
+    if project.is_issue_type_enabled:
+        ensure_default_project_issue_types(project)
+
+    links = list(
+        ProjectIssueType.objects.filter(
+            workspace__slug=slug,
+            project_id=project_id,
+            issue_type__deleted_at__isnull=True,
+        )
+        .select_related("issue_type")
+        .order_by("-issue_type__is_epic", "-is_default", "level", "issue_type__name")
+    )
+
+    counts_by_type = dict(
+        Issue.objects.filter(
+            workspace__slug=slug,
+            project_id=project_id,
+            archived_at__isnull=True,
+            is_draft=False,
+            type_id__in=[link.issue_type_id for link in links],
+        )
+        .values_list("type_id")
+        .annotate(total=Count("id"))
+    )
+
+    return Response(
+        {
+            "is_issue_type_enabled": bool(project.is_issue_type_enabled),
+            "results": [_serialize_project_issue_type(link, counts_by_type.get(link.issue_type_id, 0)) for link in links],
+        },
+        status=status.HTTP_200_OK,
+    )
+
+
+class PublicProjectIssueTypeListEndpoint(PublicBaseAPIView):
+    """API-key authenticated endpoint to list project work item types under /api/v1/."""
+
+    permission_classes = [ProjectEntityPermission]
+
+    def get(self, request, slug, project_id):
+        return _build_project_issue_types_response(slug, project_id)
+
+
 class ProjectIssueTypeListCreateEndpoint(BaseAPIView):
     """List and create work item types (including Epics) for a project."""
 
     @allow_permission([ROLE.ADMIN, ROLE.MEMBER, ROLE.GUEST])
     def get(self, request, slug, project_id):
-        project = Project.objects.filter(pk=project_id, workspace__slug=slug).select_related("workspace").first()
-        if project is None:
-            return Response({"error": "Project not found."}, status=status.HTTP_404_NOT_FOUND)
-
-        if project.is_issue_type_enabled:
-            ensure_default_project_issue_types(project)
-
-        links = list(
-            ProjectIssueType.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                issue_type__deleted_at__isnull=True,
-            )
-            .select_related("issue_type")
-            .order_by("-issue_type__is_epic", "-is_default", "level", "issue_type__name")
-        )
-
-        counts_by_type = dict(
-            Issue.objects.filter(
-                workspace__slug=slug,
-                project_id=project_id,
-                archived_at__isnull=True,
-                is_draft=False,
-                type_id__in=[link.issue_type_id for link in links],
-            )
-            .values_list("type_id")
-            .annotate(total=Count("id"))
-        )
-
-        return Response(
-            {
-                "is_issue_type_enabled": bool(project.is_issue_type_enabled),
-                "results": [_serialize_project_issue_type(link, counts_by_type.get(link.issue_type_id, 0)) for link in links],
-            },
-            status=status.HTTP_200_OK,
-        )
+        return _build_project_issue_types_response(slug, project_id)
 
     @allow_permission([ROLE.ADMIN])
     def post(self, request, slug, project_id):

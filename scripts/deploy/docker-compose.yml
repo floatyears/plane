@@ -1,0 +1,302 @@
+name: plane
+
+x-db-env: &db-env
+  PGHOST: ${PGHOST:-plane-db}
+  PGDATABASE: ${PGDATABASE:-plane}
+  POSTGRES_USER: ${POSTGRES_USER:-plane}
+  POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-plane}
+  POSTGRES_DB: ${POSTGRES_DB:-plane}
+  POSTGRES_PORT: ${POSTGRES_PORT:-5432}
+  PGDATA: ${PGDATA:-/var/lib/postgresql/data}
+
+x-redis-env: &redis-env
+  REDIS_HOST: ${REDIS_HOST:-plane-redis}
+  REDIS_PORT: ${REDIS_PORT:-6379}
+  REDIS_URL: ${REDIS_URL:-redis://plane-redis:6379/}
+  REDIS_SSL_CERT_REQS: ${REDIS_SSL_CERT_REQS:-required}
+  REDIS_SSL_CA_CERTS: ${REDIS_SSL_CA_CERTS:-}
+
+x-minio-env: &minio-env
+  MINIO_ROOT_USER: ${AWS_ACCESS_KEY_ID}
+  MINIO_ROOT_PASSWORD: ${AWS_SECRET_ACCESS_KEY}
+
+x-aws-s3-env: &aws-s3-env
+  AWS_REGION: ${AWS_REGION:-}
+  AWS_ACCESS_KEY_ID: ${AWS_ACCESS_KEY_ID}
+  AWS_SECRET_ACCESS_KEY: ${AWS_SECRET_ACCESS_KEY}
+  AWS_S3_ENDPOINT_URL: ${AWS_S3_ENDPOINT_URL:-http://plane-minio:9000}
+  AWS_S3_BUCKET_NAME: ${AWS_S3_BUCKET_NAME:-uploads}
+
+x-proxy-env: &proxy-env
+  APP_DOMAIN: ${APP_DOMAIN:-192.168.0.115:8081}
+  FILE_SIZE_LIMIT: ${FILE_SIZE_LIMIT:-20971520}
+  CERT_EMAIL: ${CERT_EMAIL:-}
+  CERT_ACME_CA: ${CERT_ACME_CA:-https://acme-v02.api.letsencrypt.org/directory}
+  CERT_ACME_DNS: ${CERT_ACME_DNS:-}
+  LISTEN_HTTP_PORT: ${LISTEN_HTTP_PORT:-8081}
+  BUCKET_NAME: ${AWS_S3_BUCKET_NAME:-uploads}
+  SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+  TRUSTED_PROXIES: ${TRUSTED_PROXIES:-0.0.0.0/0}
+
+x-mq-env: &mq-env
+  RABBITMQ_HOST: ${RABBITMQ_HOST:-plane-mq}
+  RABBITMQ_PORT: ${RABBITMQ_PORT:-5672}
+  RABBITMQ_DEFAULT_USER: ${RABBITMQ_USER:-plane}
+  RABBITMQ_DEFAULT_PASS: ${RABBITMQ_PASSWORD:-plane}
+  RABBITMQ_DEFAULT_VHOST: ${RABBITMQ_VHOST:-plane}
+  RABBITMQ_VHOST: ${RABBITMQ_VHOST:-plane}
+
+x-live-env: &live-env
+  API_BASE_URL: ${API_BASE_URL:-http://api:8000}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+  LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+
+x-app-env: &app-env
+  DJANGO_SETTINGS_MODULE: ${DJANGO_SETTINGS_MODULE:-plane_pro.settings.production}
+  WEB_URL: ${WEB_URL}
+  DEBUG: ${DEBUG:-0}
+  CORS_ALLOWED_ORIGINS: ${CORS_ALLOWED_ORIGINS}
+  GUNICORN_WORKERS: ${GUNICORN_WORKERS:-2}
+  USE_MINIO: ${USE_MINIO:-1}
+  DATABASE_URL: ${DATABASE_URL:-postgresql://${POSTGRES_USER:-plane}:${POSTGRES_PASSWORD:-plane}@${PGHOST:-plane-db}:${POSTGRES_PORT:-5432}/${POSTGRES_DB:-plane}}
+  SECRET_KEY: ${SECRET_KEY}
+  AMQP_URL: ${AMQP_URL:-amqp://${RABBITMQ_USER:-plane}:${RABBITMQ_PASSWORD:-plane}@${RABBITMQ_HOST:-plane-mq}:${RABBITMQ_PORT:-5672}/${RABBITMQ_VHOST:-plane}}
+  API_KEY_RATE_LIMIT: ${API_KEY_RATE_LIMIT:-1200/minute}
+  AUTHENTICATION_RATE_LIMIT: ${AUTHENTICATION_RATE_LIMIT:-10/minute}
+  NUM_PROXIES: ${NUM_PROXIES:-1}
+  MINIO_ENDPOINT_SSL: ${MINIO_ENDPOINT_SSL:-0}
+  LIVE_SERVER_SECRET_KEY: ${LIVE_SERVER_SECRET_KEY}
+  WEBHOOK_ALLOWED_IPS: ${WEBHOOK_ALLOWED_IPS:-}
+  WEBHOOK_ALLOWED_HOSTS: ${WEBHOOK_ALLOWED_HOSTS:-smartsheet-sync}
+
+services:
+  web:
+    image: plane-local/web:preview
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile.web:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - api
+      - worker
+
+  space:
+    image: plane-local/space:preview
+    restart: unless-stopped
+    depends_on:
+      - api
+      - worker
+      - web
+
+  admin:
+    image: plane-local/admin:preview
+    restart: unless-stopped
+    volumes:
+      - ./Caddyfile.admin:/etc/caddy/Caddyfile:ro
+    depends_on:
+      - api
+      - web
+
+  live:
+    image: plane-local/live:preview
+    stop_grace_period: 30s
+    restart: unless-stopped
+    environment:
+      <<: [*live-env, *redis-env]
+    depends_on:
+      - api
+      - web
+      - plane-redis
+
+  api:
+    image: plane-local/api:preview
+    command: ./bin/docker-entrypoint-api.sh
+    restart: unless-stopped
+    volumes:
+      - logs_api:/code/plane/logs
+    environment:
+      <<: [*app-env, *db-env, *redis-env, *minio-env, *aws-s3-env, *proxy-env]
+    depends_on:
+      plane-db:
+        condition: service_healthy
+      plane-redis:
+        condition: service_healthy
+      plane-mq:
+        condition: service_healthy
+      migrator:
+        condition: service_completed_successfully
+
+  worker:
+    image: plane-local/api:preview
+    command: ./bin/docker-entrypoint-worker.sh
+    restart: unless-stopped
+    volumes:
+      - logs_worker:/code/plane/logs
+    environment:
+      <<: [*app-env, *db-env, *redis-env, *minio-env, *aws-s3-env, *proxy-env]
+    depends_on:
+      api:
+        condition: service_started
+      plane-db:
+        condition: service_healthy
+      plane-redis:
+        condition: service_healthy
+      plane-mq:
+        condition: service_healthy
+
+  beat-worker:
+    image: plane-local/api:preview
+    command: ./bin/docker-entrypoint-beat.sh
+    restart: unless-stopped
+    volumes:
+      - logs_beat-worker:/code/plane/logs
+    environment:
+      <<: [*app-env, *db-env, *redis-env, *minio-env, *aws-s3-env, *proxy-env]
+    depends_on:
+      api:
+        condition: service_started
+      plane-db:
+        condition: service_healthy
+      plane-redis:
+        condition: service_healthy
+      plane-mq:
+        condition: service_healthy
+
+  migrator:
+    image: plane-local/api:preview
+    command: ./bin/docker-entrypoint-migrator.sh
+    restart: on-failure
+    volumes:
+      - logs_migrator:/code/plane/logs
+    environment:
+      <<: [*app-env, *db-env, *redis-env, *minio-env, *aws-s3-env, *proxy-env]
+    depends_on:
+      plane-db:
+        condition: service_healthy
+      plane-redis:
+        condition: service_healthy
+
+  plane-db:
+    image: postgres:15.7-alpine
+    command: postgres -c 'max_connections=1000'
+    restart: unless-stopped
+    environment:
+      <<: *db-env
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-plane} -d ${POSTGRES_DB:-plane}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  plane-redis:
+    image: valkey/valkey:7.2.11-alpine
+    restart: unless-stopped
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      test: ["CMD", "valkey-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  plane-mq:
+    image: rabbitmq:3.13.6-management-alpine
+    restart: unless-stopped
+    environment:
+      <<: *mq-env
+    volumes:
+      - rabbitmq_data:/var/lib/rabbitmq
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 10s
+      retries: 20
+
+  plane-minio:
+    image: docker.io/pgsty/silo:RELEASE.2026-09-16T00-00-00Z
+    command: server /export --console-address ":9090"
+    restart: unless-stopped
+    environment:
+      <<: *minio-env
+    volumes:
+      - uploads:/export
+
+  proxy:
+    image: plane-local/proxy:preview
+    restart: unless-stopped
+    environment:
+      <<: *proxy-env
+    ports:
+      - "${LISTEN_HTTP_PORT:-8081}:80"
+    volumes:
+      - proxy_config:/config
+      - proxy_data:/data
+    depends_on:
+      - web
+      - api
+      - space
+      - admin
+      - live
+
+  smartsheet-sync:
+    image: plane-local/smartsheet-sync:preview
+    restart: unless-stopped
+    ports:
+      - "${SMARTSHEET_SYNC_PORT:-8082}:8080"
+    environment:
+      PORT: 8080
+      SYNC_STATE_FILE: /data/sync-state.json
+      SYNC_EXTERNAL_SOURCE: ${SYNC_EXTERNAL_SOURCE:-tencent_smartsheet}
+      SYNC_SOURCE_DOC_URL: ${SYNC_SOURCE_DOC_URL:-}
+      SYNC_DIRECTION: ${SYNC_DIRECTION:-bidirectional}
+      SYNC_POLL_INTERVAL_SECONDS: ${SYNC_POLL_INTERVAL_SECONDS:-60}
+      SYNC_ECHO_SUPPRESSION_SECONDS: ${SYNC_ECHO_SUPPRESSION_SECONDS:-15}
+      SYNC_PREFIX_BUG_KEY_IN_TITLE: ${SYNC_PREFIX_BUG_KEY_IN_TITLE:-true}
+      SYNC_DEFAULT_WORK_ITEM_TYPE: ${SYNC_DEFAULT_WORK_ITEM_TYPE:-}
+      SYNC_MODULE_AS: ${SYNC_MODULE_AS:-both}
+      SYNC_COMMENTS_TO_SHEET: ${SYNC_COMMENTS_TO_SHEET:-true}
+      SYNC_ADMIN_TOKEN: ${SYNC_ADMIN_TOKEN:-}
+      SMARTSHEET_ADAPTER: ${SMARTSHEET_ADAPTER:-wecom}
+      SMARTSHEET_WEBHOOK_SECRET: ${SMARTSHEET_WEBHOOK_SECRET:-}
+      PLANE_API_BASE_URL: ${PLANE_API_BASE_URL:-http://api:8000}
+      PLANE_UPLOAD_BASE_URL: ${PLANE_UPLOAD_BASE_URL:-http://plane-minio:9000}
+      PLANE_WEB_URL: ${WEB_URL:-}
+      PLANE_API_KEY: ${PLANE_API_KEY:-}
+      PLANE_WORKSPACE_SLUG: ${PLANE_WORKSPACE_SLUG:-}
+      PLANE_PROJECT_ID: ${PLANE_PROJECT_ID:-}
+      PLANE_WEBHOOK_SECRET: ${PLANE_WEBHOOK_SECRET:-}
+      WECOM_API_BASE_URL: ${WECOM_API_BASE_URL:-https://qyapi.weixin.qq.com}
+      WECOM_CORP_ID: ${WECOM_CORP_ID:-}
+      WECOM_CORP_SECRET: ${WECOM_CORP_SECRET:-}
+      WECOM_DOC_ID: ${WECOM_DOC_ID:-}
+      WECOM_SHEET_ID: ${WECOM_SHEET_ID:-}
+      WECOM_SHEET_TITLE: ${WECOM_SHEET_TITLE:-}
+      WECOM_SMARTSHEET_WEBHOOK_URL: ${WECOM_SMARTSHEET_WEBHOOK_URL:-}
+      TENCENT_SMARTSHEET_WEBHOOK_URL: ${TENCENT_SMARTSHEET_WEBHOOK_URL:-}
+      TENCENT_SMARTSHEET_WEBHOOK_FORMAT: ${TENCENT_SMARTSHEET_WEBHOOK_FORMAT:-smartsheet}
+      TENCENT_SMARTSHEET_WEBHOOK_HEADERS_JSON: ${TENCENT_SMARTSHEET_WEBHOOK_HEADERS_JSON:-}
+      TENCENT_SMARTSHEET_FIELD_ID_MAP_JSON: ${TENCENT_SMARTSHEET_FIELD_ID_MAP_JSON:-}
+      SYNC_MAPPING_FILE: ${SYNC_MAPPING_FILE:-}
+      SYNC_COLUMN_MAP_JSON: ${SYNC_COLUMN_MAP_JSON:-}
+      SYNC_STATE_MAP_JSON: ${SYNC_STATE_MAP_JSON:-}
+      SYNC_REVERSE_STATE_MAP_JSON: ${SYNC_REVERSE_STATE_MAP_JSON:-}
+      SYNC_PRIORITY_MAP_JSON: ${SYNC_PRIORITY_MAP_JSON:-}
+      SYNC_ASSIGNEE_MAP_JSON: ${SYNC_ASSIGNEE_MAP_JSON:-}
+    volumes:
+      - smartsheet_sync_data:/data
+    depends_on:
+      - api
+
+volumes:
+  pgdata:
+  redisdata:
+  uploads:
+  logs_api:
+  logs_worker:
+  logs_beat-worker:
+  logs_migrator:
+  rabbitmq_data:
+  proxy_config:
+  proxy_data:
+  smartsheet_sync_data:

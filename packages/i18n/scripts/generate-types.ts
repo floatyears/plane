@@ -68,8 +68,34 @@ function detectPathConflicts(keys: string[]): string[] {
   return conflicts;
 }
 
+function ensureLocalesLink(packageRoot: string): void {
+  const localesLink = path.join(packageRoot, "locales");
+  const targetDir = path.join(packageRoot, "src", "locales");
+
+  try {
+    if (fs.statSync(localesLink).isDirectory()) return;
+  } catch {
+    // Missing or dangling symlink — repair below.
+  }
+
+  try {
+    fs.rmSync(localesLink, { force: true, recursive: true });
+    if (process.platform === "win32") {
+      fs.symlinkSync(targetDir, localesLink, "junction");
+    } else {
+      fs.symlinkSync("src/locales", localesLink, "dir");
+    }
+    console.log(`Repaired locales link: ${localesLink} -> src/locales`);
+  } catch (err) {
+    console.warn(`Warning: Could not repair ${localesLink} link:`, err);
+  }
+}
+
 function main(): void {
   const rootDir = import.meta.dirname;
+  const packageRoot = path.resolve(rootDir, "..");
+  ensureLocalesLink(packageRoot);
+
   const localesDir = path.resolve(rootDir, "..", "src", "locales", "en");
   const outputDir = path.resolve(rootDir, "..", "src", "types");
   const outputFile = path.join(outputDir, "keys.generated.ts");

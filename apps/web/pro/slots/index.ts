@@ -4,4 +4,5 @@
  * See the LICENSE file for details.
  */
 
+export { isProImageAttachment } from "../features/attachment-preview";
 export * from "./pro-slot";

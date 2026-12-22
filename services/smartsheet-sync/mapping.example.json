@@ -1,0 +1,66 @@
+{
+  "columns": {
+    "bugKey": "BUG编号",
+    "title": "BUG标题",
+    "module": "所属模块/系统",
+    "severity": "BUG等级",
+    "foundVersion": "发现版本",
+    "isLegacy": "是否上期遗留",
+    "foundDate": "发现日期",
+    "assignee": "负责人",
+    "status": "当前状态",
+    "fixVersion": "修复版本",
+    "remarks": "备注",
+    "screenshots": "截图",
+    "devScreenshots": "开发反馈截图",
+    "relatesTo": "关联BUG",
+    "blocking": "阻塞BUG",
+    "blockedBy": "被阻塞BUG",
+    "duplicate": "重复BUG",
+    "parent": "父BUG",
+    "planeUrl": "Plane链接",
+    "devFeedback": "开发反馈"
+  },
+  "priorityMap": {
+    "严重": "urgent",
+    "高": "high",
+    "一般": "medium",
+    "中": "medium",
+    "轻微": "low",
+    "低": "low",
+    "建议": "low"
+  },
+  "reversePriorityMap": {
+    "urgent": "严重",
+    "high": "严重",
+    "medium": "一般",
+    "low": "轻微",
+    "none": "一般"
+  },
+  "stateMap": {
+    "待修复": "Todo",
+    "未开始": "Backlog",
+    "修复中": "In Progress",
+    "进行中": "In Progress",
+    "待验证": "In Review",
+    "已修复": "Done",
+    "已关闭": "Done",
+    "不予修复": "Cancelled",
+    "已取消": "Cancelled"
+  },
+  "reverseStateMap": {
+    "Backlog": "待修复",
+    "Todo": "待修复",
+    "In Progress": "修复中",
+    "In Review": "待验证",
+    "Done": "已修复",
+    "Cancelled": "不予修复"
+  },
+  "assigneeMap": {
+    "示例成员": "member@example.com"
+  },
+  "relations": {
+    "parseMentionsInRemarks": true,
+    "bugKeyPattern": "BUG-\\d+"
+  }
+}

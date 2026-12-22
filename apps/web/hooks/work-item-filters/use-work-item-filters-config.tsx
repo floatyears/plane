@@ -63,6 +63,7 @@ import { useProject } from "@/hooks/store/use-project";
 import { useProjectState } from "@/hooks/store/use-project-state";
 // plane web imports
 import { useFiltersOperatorConfigs } from "@/hooks/rich-filters/use-filters-operator-configs";
+import { useProWorkItemTypeFilterConfig } from "@/pro/features/work-item-types";
 
 export type TWorkItemFiltersEntityProps = {
   workspaceSlug: string;
@@ -209,6 +210,14 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       }),
     [isFilterEnabled, workItemLabels, operatorConfigs, filterLabels.label_id]
   );
+
+  // work item type filter config (Pro)
+  const typeFilterConfig = useProWorkItemTypeFilterConfig({
+    workspaceSlug,
+    projectId,
+    isAllowed: isFilterEnabled("type_id"),
+    operatorConfigs,
+  });
 
   // cycle filter config
   const cycleFilterConfig = useMemo(
@@ -400,6 +409,7 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
   return {
     areAllConfigsInitialized,
     configs: [
+      typeFilterConfig,
       stateFilterConfig,
       stateGroupFilterConfig,
       assigneeFilterConfig,
@@ -420,6 +430,7 @@ export const useWorkItemFiltersConfig = (props: TUseWorkItemFiltersConfigProps):
       project_id: projectFilterConfig,
       state_group: stateGroupFilterConfig,
       state_id: stateFilterConfig,
+      type_id: typeFilterConfig,
       label_id: labelFilterConfig,
       cycle_id: cycleFilterConfig,
       module_id: moduleFilterConfig,

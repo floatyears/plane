@@ -21,6 +21,7 @@ from .issue_type import (
     ProjectEpicsListCreateEndpoint,
     ProjectIssueTypeDetailEndpoint,
     ProjectIssueTypeListCreateEndpoint,
+    PublicProjectIssueTypeListEndpoint,
 )
 from .teamspace import (
     WorkspaceTeamspaceDetailEndpoint,
@@ -41,6 +42,7 @@ __all__ = [
     "WorkspaceActiveCycleDetailSummaryEndpoint",
     "ProjectIssueTypeListCreateEndpoint",
     "ProjectIssueTypeDetailEndpoint",
+    "PublicProjectIssueTypeListEndpoint",
     "IssueWorkItemTypeAssignEndpoint",
     "ProjectEpicsListCreateEndpoint",
     "ProjectCustomPropertyListCreateEndpoint",

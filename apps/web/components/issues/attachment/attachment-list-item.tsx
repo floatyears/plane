@@ -25,6 +25,7 @@ import { getFileIcon } from "@/components/icons";
 import { useIssueDetail } from "@/hooks/store/use-issue-detail";
 import { useMember } from "@/hooks/store/use-member";
 import { usePlatformOS } from "@/hooks/use-platform-os";
+import { isProImageAttachment, ProSlot } from "@/pro/slots";
 
 type TIssueAttachmentsListItem = {
   attachmentId: string;
@@ -52,6 +53,17 @@ export const IssueAttachmentsListItem = observer(function IssueAttachmentsListIt
   const { isMobile } = usePlatformOS();
 
   if (!attachment) return <></>;
+
+  if (isProImageAttachment(fileName)) {
+    return (
+      <ProSlot
+        name="issue.attachment.image_item"
+        attachmentId={attachmentId}
+        disabled={disabled}
+        issueServiceType={issueServiceType}
+      />
+    );
+  }
 
   return (
     <>

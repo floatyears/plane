@@ -22,6 +22,7 @@ from plane_pro.views import (
     ProjectEpicsListCreateEndpoint,
     ProjectIssueTypeDetailEndpoint,
     ProjectIssueTypeListCreateEndpoint,
+    PublicProjectIssueTypeListEndpoint,
     ProjectWorklogSummaryEndpoint,
     WorkspaceActiveCycleDetailSummaryEndpoint,
     WorkspaceActiveCyclesEndpoint,
@@ -68,6 +69,11 @@ pro_urlpatterns = [
         name="pro-workspace-active-cycle-summary",
     ),
     # 3. Work Item Types & Epics
+    path(
+        "api/v1/workspaces/<str:slug>/projects/<uuid:project_id>/work-item-types/",
+        PublicProjectIssueTypeListEndpoint.as_view(http_method_names=["get"]),
+        name="pro-v1-project-work-item-types",
+    ),
     path(
         "api/workspaces/<str:slug>/projects/<uuid:project_id>/work-item-types/",
         ProjectIssueTypeListCreateEndpoint.as_view(),

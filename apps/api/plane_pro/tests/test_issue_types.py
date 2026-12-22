@@ -21,13 +21,13 @@ def test_project_work_item_types_and_epics_lifecycle(
     client.force_login(user)
     types_url = f"/api/workspaces/{workspace.slug}/projects/{project.id}/work-item-types/"
 
-    # GET auto-seeds default Work Item, Bug, and Epic types when enabled
+    # GET auto-seeds default 需求, Bug, 任务, and 史诗 types when enabled
     resp = client.get(types_url)
     assert resp.status_code == 200
     payload = resp.json()
     assert payload["is_issue_type_enabled"] is True
     names = {item["name"] for item in payload["results"]}
-    assert {"Work Item", "Bug", "Epic"}.issubset(names)
+    assert {"需求", "Bug", "任务", "史诗"}.issubset(names)
 
     # Create a custom work item type
     create_resp = client.post(
@@ -77,3 +77,32 @@ def test_project_work_item_types_and_epics_lifecycle(
     assert issue.type_id is None
     assert ProjectIssueType.objects.filter(project=project, issue_type_id=custom_type_id).count() == 0
     assert IssueType.objects.filter(pk=custom_type_id).count() == 0
+
+
+@pytest.mark.contract
+@pytest.mark.django_db
+def test_v1_public_work_item_types_list_with_api_key(create_user, create_workspace, create_project, client):
+    from plane.db.models import APIToken
+
+    user = create_user()
+    workspace = create_workspace(user=user)
+    project = create_project(workspace=workspace, user=user)
+    project.is_issue_type_enabled = True
+    project.save(update_fields=["is_issue_type_enabled"])
+
+    api_token = APIToken.objects.create(
+        user=user,
+        workspace=workspace,
+        label="smartsheet-sync-test",
+    )
+
+    v1_url = f"/api/v1/workspaces/{workspace.slug}/projects/{project.id}/work-item-types/"
+    unauth = client.get(v1_url)
+    assert unauth.status_code in (401, 403)
+
+    resp = client.get(v1_url, HTTP_X_API_KEY=api_token.token)
+    assert resp.status_code == 200
+    payload = resp.json()
+    assert payload["is_issue_type_enabled"] is True
+    names = {item["name"] for item in payload["results"]}
+    assert {"需求", "Bug", "任务", "史诗"}.issubset(names)
